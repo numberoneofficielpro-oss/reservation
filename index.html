@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Réservation</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f5efe6; --card:#fffdf9; --ink:#1f1a15; --muted:#7b6f62; --line:#e4d9ca;
+  --accent:#8a5a3c; --accent-ink:#fff; --soft:#efe5d6; --ok:#2f6b4a; --bad:#a23b2e;
+  --serif:"Cormorant Garamond",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.45}
+.wrap{max-width:560px;margin:0 auto;padding:28px 18px 48px}
+.wrap.wide{max-width:980px}
+header.top{text-align:center;margin-bottom:22px}
+.eyebrow{font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--accent)}
+h1{font-family:var(--serif);font-weight:600;font-size:40px;line-height:1.05;margin:8px 0 6px;overflow-wrap:anywhere}
+h2{font-family:var(--serif);font-weight:600;font-size:26px;margin:0 0 14px}
+.intro{color:var(--muted);margin:0;white-space:pre-line;overflow-wrap:anywhere}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 1px 0 rgba(60,40,20,.03),0 12px 30px -18px rgba(60,40,20,.25)}
+label.f{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:16px 0 6px;letter-spacing:.02em}
+input[type=text],input[type=tel],input[type=number],input[type=date],input[type=time],input[type=password],select,textarea{
+  width:100%;min-width:0;font:inherit;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 13px;min-height:48px;appearance:none;-webkit-appearance:none}
+select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%237b6f62' stroke-width='1.6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;padding-right:36px}
+textarea{min-height:76px;resize:vertical}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.line{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:10px 0;border-bottom:1px dashed var(--line)}
+.line:first-child{padding-top:0}
+.line .row2{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.qty{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:12px;background:#fff;overflow:hidden}
+.qty button{width:44px;height:44px;border:0;background:none;font-size:20px;color:var(--ink);cursor:pointer}
+.qty span{min-width:30px;text-align:center;font-weight:600;font-variant-numeric:tabular-nums}
+.btn{font:inherit;font-weight:600;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--ink);padding:11px 14px;min-height:46px;cursor:pointer}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);width:100%;font-size:17px;min-height:54px}
+.btn.ghost{background:var(--soft);border-color:var(--soft);width:100%;margin-top:12px}
+.btn.small{min-height:38px;padding:7px 11px;font-size:14px}
+.btn.danger{color:var(--bad)}
+.btn:disabled{opacity:.55;cursor:default}
+.linkbtn{background:none;border:0;color:var(--muted);font:inherit;font-size:14px;text-decoration:underline;cursor:pointer;padding:6px}
+.check{display:flex;align-items:center;gap:12px;margin-top:18px;padding:13px;border:1px solid var(--line);border-radius:12px;background:#fff;cursor:pointer}
+.check input{width:22px;height:22px;accent-color:var(--accent);flex:none}
+.note{background:var(--soft);border-radius:12px;padding:12px 14px;margin-top:16px;overflow-wrap:anywhere}
+.note b{display:block;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin-bottom:2px}
+.total{display:flex;justify-content:space-between;align-items:baseline;margin:22px 0 12px;padding-top:16px;border-top:1px solid var(--line)}
+.total span:first-child{color:var(--muted)}
+.total strong{font-family:var(--serif);font-size:34px;font-variant-numeric:tabular-nums}
+.small{font-size:13px;color:var(--muted);text-align:center;margin:10px 0 0}
+.err{color:var(--bad);font-size:14px;margin:12px 0 0;text-align:center;min-height:1em}
+.center{text-align:center}
+.recap{list-style:none;padding:0;margin:14px 0;text-align:left}
+.recap li{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px dashed var(--line);overflow-wrap:anywhere}
+.recap li span:first-child{color:var(--muted);flex:none}
+.recap li span:last-child{text-align:right}
+footer{text-align:center;margin-top:26px}
+[hidden]{display:none!important}
+/* admin */
+.tabs{display:flex;gap:6px;overflow-x:auto;margin:0 0 16px;padding-bottom:4px}
+.tabs button{flex:none;font:inherit;font-weight:600;font-size:14px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:9px 14px;cursor:pointer;color:var(--ink)}
+.tabs button.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}
+.erow{display:grid;gap:8px;padding:12px 0;border-bottom:1px solid var(--line)}
+.erow .acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.two.np{grid-template-columns:2fr 1fr}
+.vis{display:inline-flex;align-items:center;gap:7px;font-size:14px;margin-right:auto}
+.vis input{width:20px;height:20px;accent-color:var(--accent)}
+.addbox{background:var(--soft);border-radius:14px;padding:14px;margin-bottom:8px;display:grid;gap:8px}
+.badge{display:inline-block;font-size:12px;font-weight:600;border-radius:999px;padding:3px 9px;background:var(--soft);color:var(--muted)}
+.badge.nouvelle{background:#f3e3c8;color:#7a4b12}
+.badge.remise{background:#dcefe3;color:var(--ok)}
+.badge.annulee{background:#f4dcd8;color:var(--bad)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+.stat{background:var(--soft);border-radius:12px;padding:10px 12px}
+.stat b{display:block;font-family:var(--serif);font-size:24px;line-height:1.1}
+.stat span{font-size:12px;color:var(--muted)}
+table.res{width:100%;border-collapse:collapse;font-size:14px}
+table.res th{text-align:left;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:8px;border-bottom:1px solid var(--line)}
+table.res td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
+table.res td.acts{white-space:nowrap}
+table.res td.acts .btn{margin:0 4px 4px 0}
+@media (max-width:760px){
+  table.res thead{display:none}
+  table.res,table.res tbody,table.res tr,table.res td{display:block;width:100%}
+  table.res tr{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:10px;background:#fff}
+  table.res td{border:0;padding:4px 0;display:flex;gap:10px;justify-content:space-between}
+  table.res td::before{content:attr(data-l);color:var(--muted);font-size:12px;flex:none;padding-top:2px}
+  table.res td>div{text-align:right}
+  table.res td.acts{white-space:normal;justify-content:flex-start;flex-wrap:wrap;padding-top:8px}
+  table.res td.acts::before{content:none}
+}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:11px 16px;border-radius:12px;font-size:14px;max-width:88vw;z-index:9;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.show{opacity:1}
+</style>
+</head>
+<body>
+
+<!-- ============ PAGE CLIENT ============ -->
+<div class="wrap" id="shop">
+  <header class="top">
+    <div class="eyebrow">Réservation</div>
+    <h1 id="shopName">Parfums</h1>
+    <p class="intro" id="shopIntro"></p>
+  </header>
+
+  <div class="card" id="loading"><p class="center" style="margin:0;color:var(--muted)">Chargement…</p></div>
+
+  <div class="card" id="closed" hidden>
+    <p class="center" style="margin:0">Les réservations ne sont pas ouvertes pour le moment. Reviens bientôt !</p>
+  </div>
+
+  <form class="card" id="form" hidden novalidate>
+    <h2>Ta commande</h2>
+    <div id="lines"></div>
+    <button type="button" class="btn ghost" id="addLine">+ Ajouter un autre parfum</button>
+
+    <label class="check" id="delivWrap" hidden>
+      <input type="checkbox" id="deliv">
+      <span id="delivLabel">Livraison</span>
+    </label>
+    <div id="addrWrap" hidden>
+      <label class="f" for="addr">Adresse de livraison</label>
+      <textarea id="addr" maxlength="200" autocomplete="street-address"></textarea>
+    </div>
+
+    <div id="placeWrap">
+      <div class="note" id="placeOne" hidden><b>Lieu de rendez-vous</b><span id="placeOneName"></span></div>
+      <div id="placeMany" hidden>
+        <label class="f" for="place">Lieu de rendez-vous</label>
+        <select id="place"></select>
+      </div>
+    </div>
+
+    <label class="f" for="slot">Créneau</label>
+    <select id="slot"></select>
+
+    <label class="f" for="name">Prénom et nom</label>
+    <input type="text" id="name" maxlength="80" autocomplete="name">
+
+    <label class="f" for="contact">Contact (Insta ou téléphone)</label>
+    <input type="text" id="contact" maxlength="80" autocapitalize="none">
+
+    <div class="total"><span>Total à prévoir</span><strong id="total">0 €</strong></div>
+    <button type="submit" class="btn primary" id="submit">Réserver</button>
+    <p class="err" id="err" role="alert"></p>
+    <p class="small">Aucun paiement en ligne : tu règles à la remise.</p>
+  </form>
+
+  <div class="card center" id="done" hidden>
+    <div class="eyebrow">C'est noté</div>
+    <h2 style="margin-top:8px">Réservation enregistrée</h2>
+    <ul class="recap" id="recap"></ul>
+    <p class="small" style="margin-bottom:16px">Fais une capture d'écran pour garder le récapitulatif.</p>
+    <button type="button" class="btn" id="again">Faire une autre réservation</button>
+  </div>
+
+  <footer><button class="linkbtn" id="toAdmin">Espace admin</button></footer>
+</div>
+
+<!-- ============ ESPACE ADMIN ============ -->
+<div class="wrap wide" id="admin" hidden>
+  <div id="login" class="card" style="max-width:420px;margin:40px auto 0">
+    <h2>Espace admin</h2>
+    <form id="loginForm">
+      <label class="f" for="pw" style="margin-top:0">Mot de passe</label>
+      <input type="password" id="pw" autocomplete="current-password">
+      <button class="btn primary" style="margin-top:14px">Entrer</button>
+      <p class="err" id="loginErr" role="alert"></p>
+    </form>
+    <p class="center" style="margin:6px 0 0"><button class="linkbtn" id="backShop1">← Retour au site</button></p>
+  </div>
+
+  <div id="panel" hidden>
+    <div class="bar">
+      <h2 style="margin:0">Espace admin</h2>
+      <div>
+        <button class="btn small" id="refresh">Actualiser</button>
+        <button class="btn small" id="logout">Quitter</button>
+      </div>
+    </div>
+    <div class="tabs" id="tabs"></div>
+    <div class="card" id="view"></div>
+    <p class="center"><button class="linkbtn" id="backShop2">← Voir le site client</button></p>
+  </div>
+</div>
+
+<div id="toast" role="status"></div>
+
+<script>
+(function(){
+"use strict";
+var API = "https://wvqbjilyqxhvdybytjnc.supabase.co/rest/v1/rpc/";
+var KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind2cWJqaWx5cXhodmR5Ynl0am5jIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3MDc0NzIsImV4cCI6MjExMTI4MzQ3Mn0.RAkuVV5AwxPJ2rlx-isLLEUWx4u7cuw4Q4r1nuRFtlQ";
+var MAX_LINES = 6;
+
+function $(id){ return document.getElementById(id); }
+function el(tag, props, kids){
+  var n = document.createElement(tag), k;
+  if (props) for (k in props){
+    if (k === "text") n.textContent = props[k];
+    else if (k === "class") n.className = props[k];
+    else if (k.slice(0,2) === "on") n.addEventListener(k.slice(2), props[k]);
+    else if (k === "value" || k === "checked" || k === "disabled" || k === "type") n[k] = props[k];
+    else n.setAttribute(k, props[k]);
+  }
+  (kids || []).forEach(function(c){ if (c) n.appendChild(c); });
+  return n;
+}
+function money(n){
+  n = Number(n) || 0;
+  return (Math.round(n * 100) % 100 === 0 ? String(Math.round(n)) : n.toFixed(2).replace(".", ",")) + " €";
+}
+function rpc(fn, args){
+  return fetch(API + fn, {
+    method: "POST",
+    headers: { "apikey": KEY, "Authorization": "Bearer " + KEY, "Content-Type": "application/json" },
+    body: JSON.stringify(args || {})
+  }).then(function(r){
+    if (!r.ok) throw new Error("http " + r.status);
+    return r.json();
+  });
+}
+var toastT;
+function toast(msg){
+  var t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastT); toastT = setTimeout(function(){ t.classList.remove("show"); }, 2600);
+}
+
+/* ================= CLIENT ================= */
+var data = null, lines = [];
+
+function loadShop(){
+  $("loading").hidden = false; $("form").hidden = true; $("closed").hidden = true; $("done").hidden = true;
+  $("loading").firstElementChild.textContent = "Chargement…";
+  rpc("public_data").then(function(d){
+    data = d;
+    var s = d.settings || {};
+    $("shopName").textContent = s.shop_name || "Réservation";
+    document.title = (s.shop_name || "Réservation") + " · Réservation";
+    $("shopIntro").textContent = s.intro || "";
+    $("loading").hidden = true;
+    var canPickup = d.places.length > 0, canDeliver = !!s.delivery_enabled;
+    if (!d.products.length || !d.slots.length || (!canPickup && !canDeliver)){ $("closed").hidden = false; return; }
+    lines = [{ product_id: d.products[0].id, qty: 1 }];
+    buildForm();
+    $("form").hidden = false;
+  }).catch(function(){
+    $("loading").firstElementChild.textContent = "Impossible de charger la page. Vérifie ta connexion et réessaie.";
+  });
+}
+
+function buildForm(){
+  var s = data.settings;
+  // livraison
+  var canPickup = data.places.length > 0;
+  $("delivWrap").hidden = !s.delivery_enabled || !canPickup;
+  $("deliv").checked = !canPickup && !!s.delivery_enabled;
+  $("delivLabel").textContent = "Livraison (+" + money(s.delivery_fee) + ")";
+  // lieux
+  $("placeOne").hidden = data.places.length !== 1;
+  $("placeMany").hidden = data.places.length < 2;
+  if (data.places.length === 1) $("placeOneName").textContent = data.places[0].name;
+  var ps = $("place"); ps.textContent = "";
+  data.places.forEach(function(p){ ps.appendChild(el("option", { value: p.id, text: p.name })); });
+  // créneaux
+  var ss = $("slot"); ss.textContent = "";
+  data.slots.forEach(function(x){ ss.appendChild(el("option", { value: x.id, text: x.label })); });
+  renderLines(); syncDelivery();
+}
+
+function renderLines(){
+  var box = $("lines"); box.textContent = "";
+  lines.forEach(function(ln, i){
+    var sel = el("select", { "aria-label": "Parfum " + (i + 1), onchange: function(){ ln.product_id = sel.value; updateTotal(); } });
+    data.products.forEach(function(p){ sel.appendChild(el("option", { value: p.id, text: p.name + " · " + money(p.price) })); });
+    sel.value = ln.product_id;
+    var count = el("span", { text: String(ln.qty) });
+    function step(d){ ln.qty = Math.max(1, Math.min(20, ln.qty + d)); count.textContent = String(ln.qty); updateTotal(); }
+    var qty = el("div", { class: "qty" }, [
+      el("button", { type: "button", text: "−", "aria-label": "Moins", onclick: function(){ step(-1); } }),
+      count,
+      el("button", { type: "button", text: "+", "aria-label": "Plus", onclick: function(){ step(1); } })
+    ]);
+    var rm = lines.length > 1 ? el("button", { type: "button", class: "linkbtn", text: "Retirer", onclick: function(){ lines.splice(i, 1); renderLines(); } }) : null;
+    box.appendChild(el("div", { class: "line" }, [
+      el("div", { class: "row2" }, [sel]),
+      el("div", { class: "row2" }, [qty, rm])
+    ]));
+  });
+  $("addLine").hidden = lines.length >= MAX_LINES;
+  updateTotal();
+}
+
+function syncDelivery(){
+  var on = $("deliv").checked;
+  $("addrWrap").hidden = !on;
+  $("placeWrap").hidden = on;
+  updateTotal();
+}
+function updateTotal(){
+  if (!data) return;
+  var t = 0;
+  lines.forEach(function(ln){
+    var p = data.products.filter(function(x){ return x.id === ln.product_id; })[0];
+    if (p) t += Number(p.price) * ln.qty;
+  });
+  if ($("deliv").checked) t += Number(data.settings.delivery_fee) || 0;
+  $("total").textContent = money(t);
+}
+
+$("addLine").addEventListener("click", function(){
+  if (lines.length < MAX_LINES){ lines.push({ product_id: data.products[0].id, qty: 1 }); renderLines(); }
+});
+$("deliv").addEventListener("change", syncDelivery);
+
+$("form").addEventListener("submit", function(e){
+  e.preventDefault();
+  var err = $("err"), btn = $("submit"); err.textContent = "";
+  var deliv = $("deliv").checked;
+  var args = {
+    p_name: $("name").value.trim(), p_contact: $("contact").value.trim(),
+    p_items: lines.map(function(l){ return { product_id: l.product_id, qty: l.qty }; }),
+    p_slot: $("slot").value || null,
+    p_place: deliv ? null : (data.places.length === 1 ? data.places[0].id : ($("place").value || null)),
+    p_delivery: deliv, p_address: deliv ? $("addr").value.trim() : ""
+  };
+  if (args.p_name.length < 2){ err.textContent = "Indique ton prénom et ton nom."; $("name").focus(); return; }
+  if (args.p_contact.length < 3){ err.textContent = "Indique un Insta ou un numéro de téléphone."; $("contact").focus(); return; }
+  if (deliv && args.p_address.length < 5){ err.textContent = "Indique une adresse de livraison."; $("addr").focus(); return; }
+  btn.disabled = true; btn.textContent = "Envoi…";
+  rpc("create_reservation", args).then(function(r){
+    if (!r.ok){ err.textContent = r.error || "Réservation impossible."; return; }
+    showDone(r, args);
+  }).catch(function(){
+    err.textContent = "Envoi impossible. Vérifie ta connexion et réessaie.";
+  }).then(function(){ btn.disabled = false; btn.textContent = "Réserver"; });
+});
+
+function showDone(r, args){
+  var ul = $("recap"); ul.textContent = "";
+  function row(a, b){ ul.appendChild(el("li", null, [el("span", { text: a }), el("span", { text: b })])); }
+  (r.items || []).forEach(function(it){ row(it.qty + " ×", it.name); });
+  row("Créneau", r.slot);
+  if (r.delivery) row("Livraison", args.p_address); else row("Lieu", r.place);
+  row("Total à prévoir", money(r.total));
+  $("form").hidden = true; $("done").hidden = false;
+  window.scrollTo(0, 0);
+}
+$("again").addEventListener("click", function(){ $("name").value = ""; $("contact").value = ""; $("addr").value = ""; loadShop(); });
+
+/* ================= ADMIN ================= */
+var pw = "", adm = null, tab = "res", resFilter = "nouvelle";
+var TABS = [["res","Réservations"],["prod","Parfums"],["slot","Créneaux"],["place","Lieux"],["set","Réglages"]];
+try { pw = sessionStorage.getItem("adm") || ""; } catch(e){}
+
+function showAdmin(on){
+  $("shop").hidden = on; $("admin").hidden = !on;
+  if (on){ if (pw) loadAdmin(); else { $("login").hidden = false; $("panel").hidden = true; } }
+  else loadShop();
+}
+function goto(hash){ if (location.hash === hash) route(); else location.hash = hash; }
+function route(){ showAdmin(location.hash === "#admin"); }
+window.addEventListener("hashchange", route);
+$("toAdmin").addEventListener("click", function(){ goto("#admin"); });
+$("backShop1").addEventListener("click", function(){ goto(""); });
+$("backShop2").addEventListener("click", function(){ goto(""); });
+
+function logout(msg){
+  pw = ""; adm = null; try { sessionStorage.removeItem("adm"); } catch(e){}
+  $("login").hidden = false; $("panel").hidden = true; $("pw").value = "";
+  $("loginErr").textContent = msg || "";
+}
+$("logout").addEventListener("click", function(){ logout(""); });
+$("refresh").addEventListener("click", function(){ loadAdmin(true); });
+$("loginForm").addEventListener("submit", function(e){
+  e.preventDefault(); pw = $("pw").value; $("loginErr").textContent = ""; loadAdmin();
+});
+
+function loadAdmin(say){
+  return rpc("admin_data", { p_pw: pw }).then(function(d){
+    if (!d.ok){ logout("Mot de passe incorrect."); return; }
+    try { sessionStorage.setItem("adm", pw); } catch(e){}
+    adm = d; $("login").hidden = true; $("panel").hidden = false;
+    renderTabs(); renderView();
+    if (say) toast("À jour");
+  }).catch(function(){
+    if ($("panel").hidden) $("loginErr").textContent = "Connexion impossible. Réessaie."; else toast("Connexion impossible");
+  });
+}
+function act(fn, args, okMsg){
+  args.p_pw = pw;
+  return rpc(fn, args).then(function(r){
+    if (!r.ok){ if (r.error === "auth") logout("Session expirée, reconnecte-toi."); else toast(r.error || "Erreur"); return false; }
+    if (okMsg) toast(okMsg);
+    return loadAdmin().then(function(){ return true; });
+  }).catch(function(){ toast("Connexion impossible"); return false; });
+}
+function confirmBtn(label, fn){
+  var armed = false, t;
+  var b = el("button", { type: "button", class: "btn small danger", text: label, onclick: function(){
+    if (!armed){ armed = true; b.textContent = "Confirmer ?"; t = setTimeout(function(){ armed = false; b.textContent = label; }, 3000); return; }
+    clearTimeout(t); b.disabled = true; fn();
+  }});
+  return b;
+}
+function renderTabs(){
+  var box = $("tabs"); box.textContent = "";
+  var nNew = adm.reservations.filter(function(r){ return r.status === "nouvelle"; }).length;
+  TABS.forEach(function(t){
+    box.appendChild(el("button", { class: tab === t[0] ? "on" : "", text: t[1] + (t[0] === "res" && nNew ? " (" + nNew + ")" : ""),
+      onclick: function(){ tab = t[0]; renderTabs(); renderView(); } }));
+  });
+}
+function renderView(){
+  var v = $("view"); v.textContent = "";
+  ({ res: viewRes, prod: viewProd, slot: viewSlot, place: viewPlace, set: viewSet })[tab](v);
+}
+function visBox(checked){
+  var c = el("input", { type: "checkbox", checked: !!checked });
+  return { input: c, node: el("label", { class: "vis" }, [c, el("span", { text: "Visible" })]) };
+}
+
+/* --- Réservations --- */
+var STATUS = { nouvelle: "Nouvelle", remise: "Remise", annulee: "Annulée" };
+function viewRes(v){
+  var all = adm.reservations;
+  var news = all.filter(function(r){ return r.status === "nouvelle"; });
+  var done = all.filter(function(r){ return r.status === "remise"; });
+  function sum(a){ return a.reduce(function(t, r){ return t + Number(r.total); }, 0); }
+  v.appendChild(el("div", { class: "stats" }, [
+    el("div", { class: "stat" }, [el("b", { text: String(news.length) }), el("span", { text: "à remettre" })]),
+    el("div", { class: "stat" }, [el("b", { text: money(sum(news)) }), el("span", { text: "à encaisser" })]),
+    el("div", { class: "stat" }, [el("b", { text: money(sum(done)) }), el("span", { text: "encaissé" })])
+  ]));
+  var chips = el("div", { class: "tabs" });
+  [["nouvelle","Nouvelles"],["remise","Remises"],["annulee","Annulées"],["all","Toutes"]].forEach(function(f){
+    chips.appendChild(el("button", { class: resFilter === f[0] ? "on" : "", text: f[1], onclick: function(){ resFilter = f[0]; renderView(); } }));
+  });
+  v.appendChild(chips);
+  var list = resFilter === "all" ? all : all.filter(function(r){ return r.status === resFilter; });
+  if (!list.length){ v.appendChild(el("p", { class: "small", text: "Aucune réservation ici." })); return; }
+  var tb = el("tbody");
+  list.forEach(function(r){
+    function td(label, kids){ return el("td", { "data-l": label }, [el("div", null, kids)]); }
+    var items = (r.items || []).map(function(it){ return el("div", { text: it.qty + " × " + it.name }); });
+    var where = r.delivery ? [el("div", { text: "Livraison" }), el("div", { text: r.address })] : [el("div", { text: r.place_name })];
+    var d = new Date(r.created_at);
+    var acts = el("td", { class: "acts" });
+    if (r.status !== "remise") acts.appendChild(el("button", { class: "btn small", text: "Remise ✓", onclick: function(){ act("admin_set_status", { p_id: r.id, p_status: "remise" }, "Marquée remise"); } }));
+    if (r.status === "nouvelle") acts.appendChild(el("button", { class: "btn small", text: "Annuler", onclick: function(){ act("admin_set_status", { p_id: r.id, p_status: "annulee" }, "Annulée"); } }));
+    if (r.status !== "nouvelle") acts.appendChild(el("button", { class: "btn small", text: "Remettre en attente", onclick: function(){ act("admin_set_status", { p_id: r.id, p_status: "nouvelle" }); } }));
+    acts.appendChild(confirmBtn("Supprimer", function(){ act("admin_delete", { p_kind: "reservation", p_id: r.id }, "Supprimée"); }));
+    tb.appendChild(el("tr", null, [
+      td("Client", [el("div", { text: r.customer_name, style: "font-weight:600" }), el("div", { text: r.contact })]),
+      td("Commande", items),
+      td("Créneau", [el("div", { text: r.slot_label })]),
+      td("Lieu", where),
+      td("Total", [el("div", { text: money(r.total), style: "font-weight:600" })]),
+      td("Statut", [el("span", { class: "badge " + r.status, text: STATUS[r.status] || r.status }),
+                    el("div", { class: "small", style: "text-align:inherit;margin-top:3px", text: "reçue le " + d.toLocaleDateString("fr-FR") + " à " + d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) })]),
+      acts
+    ]));
+  });
+  v.appendChild(el("table", { class: "res" }, [
+    el("thead", null, [el("tr", null, ["Client","Commande","Créneau","Lieu","Total","Statut",""].map(function(h){ return el("th", { text: h }); }))]),
+    tb
+  ]));
+}
+
+/* --- Parfums --- */
+function viewProd(v){
+  var n = el("input", { type: "text", placeholder: "Nom du parfum", maxlength: "80" });
+  var p = el("input", { type: "number", placeholder: "Prix (€)", min: "0", step: "0.5", inputmode: "decimal" });
+  v.appendChild(el("div", { class: "addbox" }, [
+    el("div", { class: "two np" }, [n, p]),
+    el("button", { class: "btn", text: "+ Ajouter ce parfum", onclick: function(){
+      if (!n.value.trim() || p.value === ""){ toast("Indique un nom et un prix"); return; }
+      act("admin_save_product", { p_id: null, p_name: n.value, p_price: Number(p.value), p_active: true }, "Parfum ajouté");
+    }})
+  ]));
+  if (!adm.products.length) v.appendChild(el("p", { class: "small", text: "Ta liste est vide. Ajoute ton premier parfum ci-dessus." }));
+  adm.products.forEach(function(x){
+    var name = el("input", { type: "text", value: x.name, maxlength: "80", "aria-label": "Nom" });
+    var price = el("input", { type: "number", value: x.price, min: "0", step: "0.5", inputmode: "decimal", "aria-label": "Prix" });
+    var vis = visBox(x.active);
+    v.appendChild(el("div", { class: "erow" }, [
+      el("div", { class: "two np" }, [name, price]),
+      el("div", { class: "acts" }, [vis.node,
+        el("button", { class: "btn small", text: "Enregistrer", onclick: function(){
+          act("admin_save_product", { p_id: x.id, p_name: name.value, p_price: Number(price.value), p_active: vis.input.checked }, "Enregistré"); } }),
+        confirmBtn("Supprimer", function(){ act("admin_delete", { p_kind: "product", p_id: x.id }, "Supprimé"); })
+      ])
+    ]));
+  });
+}
+
+/* --- Créneaux --- */
+function today(){ var d = new Date(); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+function viewSlot(v){
+  var d = el("input", { type: "date", value: today(), "aria-label": "Jour" });
+  var a = el("input", { type: "time", value: "12:00", "aria-label": "Début" });
+  var b = el("input", { type: "time", value: "12:15", "aria-label": "Fin" });
+  v.appendChild(el("div", { class: "addbox" }, [
+    d, el("div", { class: "two" }, [a, b]),
+    el("button", { class: "btn", text: "+ Ajouter ce créneau", onclick: function(){
+      if (!d.value || !a.value || !b.value){ toast("Indique le jour et les heures"); return; }
+      act("admin_save_slot", { p_id: null, p_day: d.value, p_start: a.value, p_end: b.value, p_active: true }, "Créneau ajouté");
+    }})
+  ]));
+  v.appendChild(el("p", { class: "small", style: "text-align:left;margin:0 0 4px", text: "Les créneaux passés disparaissent tout seuls du site client." }));
+  if (!adm.slots.length) v.appendChild(el("p", { class: "small", text: "Aucun créneau pour le moment." }));
+  adm.slots.forEach(function(x){
+    var day = el("input", { type: "date", value: x.day, "aria-label": "Jour" });
+    var st = el("input", { type: "time", value: x.start_time, "aria-label": "Début" });
+    var en = el("input", { type: "time", value: x.end_time, "aria-label": "Fin" });
+    var vis = visBox(x.active);
+    v.appendChild(el("div", { class: "erow" }, [
+      el("div", null, [el("strong", { text: x.label + " " }), x.past ? el("span", { class: "badge", text: "passé" }) : null]),
+      day, el("div", { class: "two" }, [st, en]),
+      el("div", { class: "acts" }, [vis.node,
+        el("button", { class: "btn small", text: "Enregistrer", onclick: function(){
+          act("admin_save_slot", { p_id: x.id, p_day: day.value, p_start: st.value, p_end: en.value, p_active: vis.input.checked }, "Enregistré"); } }),
+        confirmBtn("Supprimer", function(){ act("admin_delete", { p_kind: "slot", p_id: x.id }, "Supprimé"); })
+      ])
+    ]));
+  });
+}
+
+/* --- Lieux --- */
+function viewPlace(v){
+  var n = el("input", { type: "text", placeholder: "Nom du lieu de rendez-vous", maxlength: "120" });
+  v.appendChild(el("div", { class: "addbox" }, [n,
+    el("button", { class: "btn", text: "+ Ajouter ce lieu", onclick: function(){
+      if (!n.value.trim()){ toast("Indique un lieu"); return; }
+      act("admin_save_place", { p_id: null, p_name: n.value, p_active: true }, "Lieu ajouté");
+    }})
+  ]));
+  if (!adm.places.length) v.appendChild(el("p", { class: "small", text: "Aucun lieu pour le moment." }));
+  adm.places.forEach(function(x){
+    var name = el("input", { type: "text", value: x.name, maxlength: "120", "aria-label": "Lieu" });
+    var vis = visBox(x.active);
+    v.appendChild(el("div", { class: "erow" }, [name,
+      el("div", { class: "acts" }, [vis.node,
+        el("button", { class: "btn small", text: "Enregistrer", onclick: function(){
+          act("admin_save_place", { p_id: x.id, p_name: name.value, p_active: vis.input.checked }, "Enregistré"); } }),
+        confirmBtn("Supprimer", function(){ act("admin_delete", { p_kind: "place", p_id: x.id }, "Supprimé"); })
+      ])
+    ]));
+  });
+}
+
+/* --- Réglages --- */
+function viewSet(v){
+  var s = adm.settings;
+  function lab(t){ return el("label", { class: "f", text: t }); }
+  var name = el("input", { type: "text", value: s.shop_name, maxlength: "60" });
+  var intro = el("textarea", { maxlength: "300" }); intro.value = s.intro || "";
+  var dOn = el("input", { type: "checkbox", checked: !!s.delivery_enabled });
+  var fee = el("input", { type: "number", value: s.delivery_fee, min: "0", step: "0.5", inputmode: "decimal" });
+  v.appendChild(el("h2", { text: "Le site" }));
+  v.appendChild(lab("Nom affiché en haut du site")); v.appendChild(name);
+  v.appendChild(lab("Petit texte sous le nom (facultatif)")); v.appendChild(intro);
+  v.appendChild(el("label", { class: "check" }, [dOn, el("span", { text: "Proposer la livraison" })]));
+  v.appendChild(lab("Prix de la livraison (€)")); v.appendChild(fee);
+  v.appendChild(el("button", { class: "btn primary", style: "margin-top:16px", text: "Enregistrer les réglages", onclick: function(){
+    act("admin_save_settings", { p_shop_name: name.value, p_intro: intro.value, p_delivery_enabled: dOn.checked, p_delivery_fee: Number(fee.value) || 0 }, "Réglages enregistrés");
+  }}));
+  var np = el("input", { type: "password", autocomplete: "new-password", placeholder: "10 caractères minimum" });
+  v.appendChild(el("h2", { text: "Mot de passe admin", style: "margin-top:28px" }));
+  v.appendChild(np);
+  v.appendChild(el("button", { class: "btn", style: "margin-top:10px;width:100%", text: "Changer le mot de passe", onclick: function(){
+    var nv = np.value;
+    if (nv.length < 10){ toast("10 caractères minimum"); return; }
+    rpc("admin_change_password", { p_pw: pw, p_new: nv }).then(function(r){
+      if (!r.ok){ toast(r.error === "auth" ? "Session expirée" : (r.error || "Erreur")); return; }
+      pw = nv; try { sessionStorage.setItem("adm", pw); } catch(e){}
+      np.value = ""; toast("Mot de passe changé");
+    }).catch(function(){ toast("Connexion impossible"); });
+  }}));
+}
+
+route();
+})();
+</script>
+</body>
+</html>
