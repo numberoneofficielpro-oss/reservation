@@ -73,6 +73,14 @@ footer{text-align:center;margin-top:26px}
 .vis{display:inline-flex;align-items:center;gap:7px;font-size:14px;margin-right:auto}
 .vis input{width:20px;height:20px;accent-color:var(--accent)}
 .addbox{background:var(--soft);border-radius:14px;padding:14px;margin-bottom:8px;display:grid;gap:8px}
+details.bulk{border:1px dashed var(--line);border-radius:14px;padding:12px 14px;margin:8px 0 10px}
+details.bulk summary{font-weight:600;cursor:pointer}
+details.bulk .in{display:grid;gap:8px;margin-top:12px}
+details.bulk textarea{min-height:130px;font-size:15px}
+details.bulk .hint{font-size:13px;color:var(--muted);margin:0;white-space:pre-line}
+.days{display:flex;flex-wrap:wrap;gap:6px}
+.days label{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:999px;padding:6px 10px;background:#fff;font-size:14px;cursor:pointer}
+.days input{accent-color:var(--accent)}
 .badge{display:inline-block;font-size:12px;font-weight:600;border-radius:999px;padding:3px 9px;background:var(--soft);color:var(--muted)}
 .badge.nouvelle{background:#f3e3c8;color:#7a4b12}
 .badge.remise{background:#dcefe3;color:var(--ok)}
@@ -427,6 +435,19 @@ function visBox(checked){
   return { input: c, node: el("label", { class: "vis" }, [c, el("span", { text: "Visible" })]) };
 }
 
+function bulkBox(title, kids){
+  return el("details", { class: "bulk" }, [el("summary", { text: title }), el("div", { class: "in" }, kids)]);
+}
+function linesOf(t){ return t.split(/\r?\n/).map(function(l){ return l.trim(); }).filter(Boolean); }
+function bulkSend(fn, args, word){
+  args.p_pw = pw;
+  return rpc(fn, args).then(function(r){
+    if (!r.ok){ if (r.error === "auth") logout("Session expirée, reconnecte-toi."); else toast(r.error || "Erreur"); return; }
+    toast(r.count + " " + word + (r.count > 1 ? "s ajoutés" : " ajouté"));
+    return loadAdmin();
+  }).catch(function(){ toast("Connexion impossible"); });
+}
+
 /* --- Réservations --- */
 var STATUS = { nouvelle: "Nouvelle", remise: "Remise", annulee: "Annulée" };
 function viewRes(v){
@@ -485,6 +506,23 @@ function viewProd(v){
       act("admin_save_product", { p_id: null, p_name: n.value, p_price: Number(p.value), p_active: true }, "Parfum ajouté");
     }})
   ]));
+  var bt = el("textarea", { placeholder: "Ambre Nuit 50 ml ; 10\nVanille Boisée ; 12,50\nMusc Blanc" });
+  var bd = el("input", { type: "number", placeholder: "Prix si la ligne n'en a pas (€)", min: "0", step: "0.5", inputmode: "decimal" });
+  v.appendChild(bulkBox("Ajout groupé de parfums", [
+    el("p", { class: "hint", text: "Un parfum par ligne, avec le prix à la fin : « Nom ; 10 »." }), bt, bd,
+    el("button", { class: "btn", text: "Ajouter toute la liste", onclick: function(){
+      var items = [], bad = null;
+      linesOf(bt.value).forEach(function(l){
+        var m = l.match(/^(.*?)[\s;:|,–—-]+(\d+(?:[.,]\d{1,2})?)\s*(?:€|euros?|e)?$/i), name, price;
+        if (m && m[1].trim()){ name = m[1].replace(/[\s;:|,–—-]+$/, ""); price = Number(m[2].replace(",", ".")); }
+        else { name = l.replace(/[\s;:|,]+$/, ""); price = bd.value === "" ? null : Number(bd.value); }
+        if (!name || price === null || !(price >= 0)) bad = bad || l; else items.push({ name: name.slice(0, 80), price: price });
+      });
+      if (bad){ toast("Prix manquant pour : " + bad.slice(0, 40)); return; }
+      if (!items.length){ toast("Colle ta liste d'abord"); return; }
+      bulkSend("admin_bulk_products", { p_items: items }, "parfum");
+    }})
+  ]));
   if (!adm.products.length) v.appendChild(el("p", { class: "small", text: "Ta liste est vide. Ajoute ton premier parfum ci-dessus." }));
   adm.products.forEach(function(x){
     var name = el("input", { type: "text", value: x.name, maxlength: "80", "aria-label": "Nom" });
@@ -514,6 +552,42 @@ function viewSlot(v){
       act("admin_save_slot", { p_id: null, p_day: d.value, p_start: a.value, p_end: b.value, p_active: true }, "Créneau ajouté");
     }})
   ]));
+  var d1 = el("input", { type: "date", value: today(), "aria-label": "Du" });
+  var d2 = el("input", { type: "date", value: today(), "aria-label": "Au" });
+  var dayBoxes = ["Lun","Mar","Mer","Jeu","Ven","Sam","Dim"].map(function(n, i){
+    var c = el("input", { type: "checkbox", checked: i < 5 }); c._dow = (i + 1) % 7;
+    return { c: c, node: el("label", null, [c, el("span", { text: n })]) };
+  });
+  var ht = el("textarea", { placeholder: "07:45-08:00\n10:00-10:15\n12:00-13:00" });
+  v.appendChild(bulkBox("Ajout groupé de créneaux", [
+    el("p", { class: "hint", text: "Choisis une période et les jours, puis écris un horaire par ligne. Chaque horaire est créé pour chaque jour coché." }),
+    el("div", { class: "two" }, [el("label", { class: "hint" }, [el("span", { text: "Du" }), d1]), el("label", { class: "hint" }, [el("span", { text: "Au" }), d2])]),
+    el("div", { class: "days" }, dayBoxes.map(function(x){ return x.node; })),
+    ht,
+    el("button", { class: "btn", text: "Créer les créneaux", onclick: function(){
+      function hm(h, m){ h = +h; m = +(m || 0); return (h > 23 || m > 59) ? null : ("0" + h).slice(-2) + ":" + ("0" + m).slice(-2); }
+      var times = [], bad = null;
+      linesOf(ht.value).forEach(function(l){
+        var m = l.match(/^(\d{1,2})\s*(?:[:hH.]\s*(\d{2})?)?\s*(?:-|–|—|à|a|>)\s*(\d{1,2})\s*(?:[:hH.]\s*(\d{2})?)?$/);
+        var a = m && hm(m[1], m[2]), z = m && hm(m[3], m[4]);
+        if (!a || !z || z <= a) bad = bad || l; else times.push([a, z]);
+      });
+      if (bad){ toast("Horaire à corriger : " + bad.slice(0, 30)); return; }
+      if (!times.length){ toast("Écris au moins un horaire"); return; }
+      if (!d1.value || !d2.value || d2.value < d1.value){ toast("Vérifie les dates"); return; }
+      var dows = dayBoxes.filter(function(x){ return x.c.checked; }).map(function(x){ return x.c._dow; });
+      var p = d1.value.split("-"), cur = new Date(+p[0], +p[1] - 1, +p[2]), items = [], guard = 0;
+      while (guard++ < 93){
+        var k = cur.getFullYear() + "-" + ("0" + (cur.getMonth() + 1)).slice(-2) + "-" + ("0" + cur.getDate()).slice(-2);
+        if (k > d2.value) break;
+        if (dows.indexOf(cur.getDay()) >= 0) times.forEach(function(t){ items.push({ day: k, start: t[0], end: t[1] }); });
+        cur.setDate(cur.getDate() + 1);
+      }
+      if (!items.length){ toast("Aucun jour coché dans cette période"); return; }
+      if (items.length > 300){ toast("Trop de créneaux d'un coup (" + items.length + "), réduis la période"); return; }
+      bulkSend("admin_bulk_slots", { p_items: items }, "créneau");
+    }})
+  ]));
   v.appendChild(el("p", { class: "small", style: "text-align:left;margin:0 0 4px", text: "Les créneaux passés disparaissent tout seuls du site client." }));
   if (!adm.slots.length) v.appendChild(el("p", { class: "small", text: "Aucun créneau pour le moment." }));
   adm.slots.forEach(function(x){
@@ -540,6 +614,15 @@ function viewPlace(v){
     el("button", { class: "btn", text: "+ Ajouter ce lieu", onclick: function(){
       if (!n.value.trim()){ toast("Indique un lieu"); return; }
       act("admin_save_place", { p_id: null, p_name: n.value, p_active: true }, "Lieu ajouté");
+    }})
+  ]));
+  var pt = el("textarea", { placeholder: "Devant la gare\nPlace du marché" });
+  v.appendChild(bulkBox("Ajout groupé de lieux", [
+    el("p", { class: "hint", text: "Un lieu par ligne." }), pt,
+    el("button", { class: "btn", text: "Ajouter tous les lieux", onclick: function(){
+      var names = linesOf(pt.value).map(function(l){ return l.slice(0, 120); });
+      if (!names.length){ toast("Écris au moins un lieu"); return; }
+      bulkSend("admin_bulk_places", { p_names: names }, "lieu");
     }})
   ]));
   if (!adm.places.length) v.appendChild(el("p", { class: "small", text: "Aucun lieu pour le moment." }));
