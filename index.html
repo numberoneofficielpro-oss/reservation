@@ -35,6 +35,7 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .line{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:10px 0;border-bottom:1px dashed var(--line)}
 .line:first-child{padding-top:0}
 .line .row2{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.line .left{font-size:13px;color:var(--accent);margin-right:auto}
 .qty{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:12px;background:#fff;overflow:hidden}
 .qty button{width:44px;height:44px;border:0;background:none;font-size:20px;color:var(--ink);cursor:pointer}
 .qty span{min-width:30px;text-align:center;font-weight:600;font-variant-numeric:tabular-nums}
@@ -72,6 +73,7 @@ footer{text-align:center;margin-top:26px}
 .two.np{grid-template-columns:2fr 1fr}
 .vis{display:inline-flex;align-items:center;gap:7px;font-size:14px;margin-right:auto}
 .vis input{width:20px;height:20px;accent-color:var(--accent)}
+label.mini{display:grid;gap:3px;font-size:12px;color:var(--muted);font-weight:600}
 .addbox{background:var(--soft);border-radius:14px;padding:14px;margin-bottom:8px;display:grid;gap:8px}
 details.bulk{border:1px dashed var(--line);border-radius:14px;padding:12px 14px;margin:8px 0 10px}
 details.bulk summary{font-weight:600;cursor:pointer}
@@ -243,6 +245,9 @@ function toast(msg){
 
 /* ================= CLIENT ================= */
 var data = null, lines = [];
+function prod(id){ return data.products.filter(function(x){ return x.id === id; })[0]; }
+function avail(p){ return !p ? 0 : (p.stock === null || p.stock === undefined ? 20 : Math.min(20, p.stock)); }
+function firstAvail(){ var p = data.products.filter(function(x){ return avail(x) > 0; })[0]; return p ? p.id : null; }
 
 function loadShop(){
   $("loading").hidden = false; $("form").hidden = true; $("closed").hidden = true; $("done").hidden = true;
@@ -255,8 +260,8 @@ function loadShop(){
     $("shopIntro").textContent = s.intro || "";
     $("loading").hidden = true;
     var canPickup = d.places.length > 0, canDeliver = !!s.delivery_enabled;
-    if (!d.products.length || !d.slots.length || (!canPickup && !canDeliver)){ $("closed").hidden = false; return; }
-    lines = [{ product_id: d.products[0].id, qty: 1 }];
+    if (!firstAvail() || !d.slots.length || (!canPickup && !canDeliver)){ $("closed").hidden = false; return; }
+    lines = [{ product_id: firstAvail(), qty: 1 }];
     buildForm();
     $("form").hidden = false;
   }).catch(function(){
@@ -286,20 +291,31 @@ function buildForm(){
 function renderLines(){
   var box = $("lines"); box.textContent = "";
   lines.forEach(function(ln, i){
-    var sel = el("select", { "aria-label": "Parfum " + (i + 1), onchange: function(){ ln.product_id = sel.value; updateTotal(); } });
-    data.products.forEach(function(p){ sel.appendChild(el("option", { value: p.id, text: p.name + " · " + money(p.price) })); });
-    sel.value = ln.product_id;
     var count = el("span", { text: String(ln.qty) });
-    function step(d){ ln.qty = Math.max(1, Math.min(20, ln.qty + d)); count.textContent = String(ln.qty); updateTotal(); }
+    var left = el("div", { class: "left" });
+    function sync(){
+      var p = prod(ln.product_id), mx = Math.max(1, avail(p));
+      ln.qty = Math.max(1, Math.min(mx, ln.qty)); count.textContent = String(ln.qty);
+      left.textContent = (p && p.stock !== null && p.stock !== undefined && p.stock > 0 && p.stock <= 5) ? "Plus que " + p.stock + " en stock" : "";
+      updateTotal();
+    }
+    var sel = el("select", { "aria-label": "Parfum " + (i + 1), onchange: function(){ ln.product_id = sel.value; sync(); } });
+    data.products.forEach(function(p){
+      var out = avail(p) < 1;
+      sel.appendChild(el("option", { value: p.id, disabled: out, text: p.name + " · " + money(p.price) + (out ? " (épuisé)" : "") }));
+    });
+    sel.value = ln.product_id;
+    function step(d){ ln.qty += d; sync(); }
     var qty = el("div", { class: "qty" }, [
       el("button", { type: "button", text: "−", "aria-label": "Moins", onclick: function(){ step(-1); } }),
       count,
       el("button", { type: "button", text: "+", "aria-label": "Plus", onclick: function(){ step(1); } })
     ]);
+    sync();
     var rm = lines.length > 1 ? el("button", { type: "button", class: "linkbtn", text: "Retirer", onclick: function(){ lines.splice(i, 1); renderLines(); } }) : null;
     box.appendChild(el("div", { class: "line" }, [
       el("div", { class: "row2" }, [sel]),
-      el("div", { class: "row2" }, [qty, rm])
+      el("div", { class: "row2" }, [qty, left, rm])
     ]));
   });
   $("addLine").hidden = lines.length >= MAX_LINES;
@@ -324,7 +340,7 @@ function updateTotal(){
 }
 
 $("addLine").addEventListener("click", function(){
-  if (lines.length < MAX_LINES){ lines.push({ product_id: data.products[0].id, qty: 1 }); renderLines(); }
+  if (lines.length < MAX_LINES){ lines.push({ product_id: firstAvail(), qty: 1 }); renderLines(); }
 });
 $("deliv").addEventListener("change", syncDelivery);
 
@@ -344,7 +360,11 @@ $("form").addEventListener("submit", function(e){
   if (deliv && args.p_address.length < 5){ err.textContent = "Indique une adresse de livraison."; $("addr").focus(); return; }
   btn.disabled = true; btn.textContent = "Envoi…";
   rpc("create_reservation", args).then(function(r){
-    if (!r.ok){ err.textContent = r.error || "Réservation impossible."; return; }
+    if (!r.ok){
+      err.textContent = r.error || "Réservation impossible.";
+      rpc("public_data").then(function(d){ data.products = d.products; lines = lines.filter(function(l){ return avail(prod(l.product_id)) > 0; }); if (!lines.length && firstAvail()) lines = [{ product_id: firstAvail(), qty: 1 }]; if (lines.length) renderLines(); else loadShop(); }).catch(function(){});
+      return;
+    }
     showDone(r, args);
   }).catch(function(){
     err.textContent = "Envoi impossible. Vérifie ta connexion et réessaie.";
@@ -496,29 +516,42 @@ function viewRes(v){
 }
 
 /* --- Parfums --- */
+function stockVal(inp){ var v = String(inp.value).trim(); return v === "" ? null : Math.max(0, Math.floor(Number(v))); }
+function lbl(text, input){ return el("label", { class: "mini" }, [el("span", { text: text }), input]); }
 function viewProd(v){
   var n = el("input", { type: "text", placeholder: "Nom du parfum", maxlength: "80" });
-  var p = el("input", { type: "number", placeholder: "Prix (€)", min: "0", step: "0.5", inputmode: "decimal" });
+  var p = el("input", { type: "number", min: "0", step: "0.5", inputmode: "decimal" });
+  var st = el("input", { type: "number", min: "0", step: "1", inputmode: "numeric", placeholder: "illimité" });
   v.appendChild(el("div", { class: "addbox" }, [
-    el("div", { class: "two np" }, [n, p]),
+    n, el("div", { class: "two" }, [lbl("Prix (€)", p), lbl("Stock", st)]),
     el("button", { class: "btn", text: "+ Ajouter ce parfum", onclick: function(){
       if (!n.value.trim() || p.value === ""){ toast("Indique un nom et un prix"); return; }
-      act("admin_save_product", { p_id: null, p_name: n.value, p_price: Number(p.value), p_active: true }, "Parfum ajouté");
+      act("admin_save_product", { p_id: null, p_name: n.value, p_price: Number(p.value), p_active: true, p_stock: stockVal(st) }, "Parfum ajouté");
     }})
   ]));
-  var bt = el("textarea", { placeholder: "Ambre Nuit 50 ml ; 10\nVanille Boisée ; 12,50\nMusc Blanc" });
-  var bd = el("input", { type: "number", placeholder: "Prix si la ligne n'en a pas (€)", min: "0", step: "0.5", inputmode: "decimal" });
+  var bt = el("textarea", { placeholder: "Ambre Nuit 50 ml ; 10 ; 5\nVanille Boisée ; 12,50 ; 3\nMusc Blanc ; 15" });
+  var bd = el("input", { type: "number", placeholder: "Prix par défaut (€, facultatif)", min: "0", step: "0.5", inputmode: "decimal" });
+  var bs = el("input", { type: "number", placeholder: "Stock par défaut (facultatif)", min: "0", step: "1", inputmode: "numeric" });
   v.appendChild(bulkBox("Ajout groupé de parfums", [
-    el("p", { class: "hint", text: "Un parfum par ligne, avec le prix à la fin : « Nom ; 10 »." }), bt, bd,
+    el("p", { class: "hint", text: "Un parfum par ligne : « Nom ; prix ; stock ». Le stock est facultatif." }), bt, bd, bs,
     el("button", { class: "btn", text: "Ajouter toute la liste", onclick: function(){
       var items = [], bad = null;
+      function num(x){ var m = String(x).trim().match(/^(\d+(?:[.,]\d{1,2})?)\s*(?:€|euros?|e)?$/i); return m ? Number(m[1].replace(",", ".")) : null; }
       linesOf(bt.value).forEach(function(l){
-        var m = l.match(/^(.*?)[\s;:|,–—-]+(\d+(?:[.,]\d{1,2})?)\s*(?:€|euros?|e)?$/i), name, price;
-        if (m && m[1].trim()){ name = m[1].replace(/[\s;:|,–—-]+$/, ""); price = Number(m[2].replace(",", ".")); }
-        else { name = l.replace(/[\s;:|,]+$/, ""); price = bd.value === "" ? null : Number(bd.value); }
-        if (!name || price === null || !(price >= 0)) bad = bad || l; else items.push({ name: name.slice(0, 80), price: price });
+        var name, price = null, stock = stockVal(bs), parts = l.split(/[;\t|]/).map(function(x){ return x.trim(); });
+        if (parts.length > 1){
+          name = parts[0];
+          if (parts[1] !== "") price = num(parts[1]); else price = bd.value === "" ? null : Number(bd.value);
+          if (parts.length > 2 && parts[2] !== ""){ stock = /^\d+$/.test(parts[2]) ? Number(parts[2]) : NaN; }
+        } else {
+          var m = l.match(/^(.*?)[\s:,–—-]+(\d+(?:[.,]\d{1,2})?)\s*(?:€|euros?|e)?$/i);
+          if (m && m[1].trim()){ name = m[1].replace(/[\s:,–—-]+$/, ""); price = Number(m[2].replace(",", ".")); }
+          else { name = l; price = bd.value === "" ? null : Number(bd.value); }
+        }
+        if (!name || price === null || !(price >= 0) || (stock !== null && !(stock >= 0))) bad = bad || l;
+        else items.push({ name: name.slice(0, 80), price: price, stock: stock });
       });
-      if (bad){ toast("Prix manquant pour : " + bad.slice(0, 40)); return; }
+      if (bad){ toast("Ligne à corriger : " + bad.slice(0, 40)); return; }
       if (!items.length){ toast("Colle ta liste d'abord"); return; }
       bulkSend("admin_bulk_products", { p_items: items }, "parfum");
     }})
@@ -526,13 +559,15 @@ function viewProd(v){
   if (!adm.products.length) v.appendChild(el("p", { class: "small", text: "Ta liste est vide. Ajoute ton premier parfum ci-dessus." }));
   adm.products.forEach(function(x){
     var name = el("input", { type: "text", value: x.name, maxlength: "80", "aria-label": "Nom" });
-    var price = el("input", { type: "number", value: x.price, min: "0", step: "0.5", inputmode: "decimal", "aria-label": "Prix" });
+    var price = el("input", { type: "number", value: x.price, min: "0", step: "0.5", inputmode: "decimal" });
+    var stock = el("input", { type: "number", min: "0", step: "1", inputmode: "numeric", placeholder: "illimité" });
+    if (x.stock !== null && x.stock !== undefined) stock.value = x.stock;
     var vis = visBox(x.active);
     v.appendChild(el("div", { class: "erow" }, [
-      el("div", { class: "two np" }, [name, price]),
+      name, el("div", { class: "two" }, [lbl("Prix (€)", price), lbl(x.stock === 0 ? "Stock (épuisé)" : "Stock", stock)]),
       el("div", { class: "acts" }, [vis.node,
         el("button", { class: "btn small", text: "Enregistrer", onclick: function(){
-          act("admin_save_product", { p_id: x.id, p_name: name.value, p_price: Number(price.value), p_active: vis.input.checked }, "Enregistré"); } }),
+          act("admin_save_product", { p_id: x.id, p_name: name.value, p_price: Number(price.value), p_active: vis.input.checked, p_stock: stockVal(stock) }, "Enregistré"); } }),
         confirmBtn("Supprimer", function(){ act("admin_delete", { p_kind: "product", p_id: x.id }, "Supprimé"); })
       ])
     ]));
